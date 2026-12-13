@@ -13,6 +13,7 @@
 #include "dynarmic/backend/arm64/fpsr_manager.h"
 #include "dynarmic/backend/arm64/reg_alloc.h"
 #include "dynarmic/frontend/A32/a32_types.h"
+#include "dynarmic/interface/A32/config.h"
 #include "dynarmic/interface/halt_reason.h"
 #include "dynarmic/ir/basic_block.h"
 #include "dynarmic/ir/microinstruction.h"
@@ -32,9 +33,25 @@ oaknut::Label EmitA32Cond(oaknut::CodeGenerator& code, EmitContext&, IR::Cond co
 }
 
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Terminal terminal, IR::LocationDescriptor initial_location, bool is_single_step);
+static void EmitSetUpperLocationDescriptor(oaknut::CodeGenerator& code, EmitContext& ctx, IR::LocationDescriptor new_location, IR::LocationDescriptor old_location);
 
-void EmitA32Terminal(oaknut::CodeGenerator&, EmitContext&, IR::Term::Interpret, IR::LocationDescriptor, bool) {
-    ASSERT_FALSE("Interpret should never be emitted.");
+void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Interpret terminal, IR::LocationDescriptor initial_location, bool) {
+    // No interpreter on this backend: report UndefinedInstruction at the
+    // instruction instead of aborting the host process. The callback halts
+    // the run; PC points at the instruction so it is not skipped.
+    EmitSetUpperLocationDescriptor(code, ctx, terminal.next, initial_location);
+    const u32 pc = A32::LocationDescriptor{terminal.next}.PC();
+    code.MOV(Wscratch0, pc);
+    code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
+    if (ctx.conf.enable_cycle_counting) {
+        code.LDR(X1, SP, offsetof(StackLayout, cycles_to_run));
+        code.SUB(X1, X1, Xticks);
+        EmitRelocation(code, ctx, LinkTarget::AddTicks);
+    }
+    code.MOV(W1, pc);
+    code.MOV(W2, static_cast<u32>(A32::Exception::UndefinedInstruction));
+    EmitRelocation(code, ctx, LinkTarget::ExceptionRaised);
+    EmitRelocation(code, ctx, LinkTarget::ReturnToDispatcher);
 }
 
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::ReturnToDispatch, IR::LocationDescriptor, bool) {
@@ -394,6 +411,7 @@ void EmitIR<IR::Opcode::A32SetCpsr>(oaknut::CodeGenerator& code, EmitContext& ct
     code.AND(Wscratch1, Wscratch1, 0xFFFF0000);
     code.ORR(Wscratch0, Wscratch0, Wscratch1);
     code.STR(Wscratch0, Xstate, offsetof(A32JitState, upper_location_descriptor));
+    code.MSR(oaknut::SystemReg::FPCR, Xscratch1);
 }
 
 template<>
@@ -680,6 +698,7 @@ void EmitIR<IR::Opcode::A32SetFpscr>(oaknut::CodeGenerator& code, EmitContext& c
     code.AND(Wscratch0, Wscratch0, 0x0000'ffff);
     code.ORR(Wscratch0, Wscratch0, Wscratch1);
     code.STR(Wscratch0, Xstate, offsetof(A32JitState, upper_location_descriptor));
+    code.MSR(oaknut::SystemReg::FPCR, Xscratch1);
 
     code.MOV(Wscratch0, 0x0800'009f);
     code.AND(Wscratch0, Wfpscr, Wscratch0);

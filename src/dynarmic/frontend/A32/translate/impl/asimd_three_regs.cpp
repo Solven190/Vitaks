@@ -241,7 +241,7 @@ bool WideInstruction(TranslatorVisitor& v, bool U, bool D, size_t sz, size_t Vn,
     return true;
 }
 
-bool AddNarrowHigh(TranslatorVisitor& v, size_t sz, size_t Vn, size_t Vd, bool D, bool N, bool M, size_t Vm, bool rounding) {
+bool AddNarrowHigh(TranslatorVisitor& v, size_t sz, size_t Vn, size_t Vd, bool D, bool N, bool M, size_t Vm, bool rounding, bool subtract = false) {
     if (sz == 0b11) {
         return v.DecodeError();
     }
@@ -258,7 +258,7 @@ bool AddNarrowHigh(TranslatorVisitor& v, size_t sz, size_t Vn, size_t Vd, bool D
 
     const auto reg_n = v.ir.GetVector(n);
     const auto reg_m = v.ir.GetVector(m);
-    auto sum = v.ir.VectorAdd(source_esize, reg_n, reg_m);
+    auto sum = subtract ? v.ir.VectorSub(source_esize, reg_n, reg_m) : v.ir.VectorAdd(source_esize, reg_n, reg_m);
 
     if (rounding) {
         const u64 round_value = 1ULL << (esize - 1);
@@ -944,6 +944,69 @@ bool TranslatorVisitor::asimd_VSUBL(bool U, bool D, size_t sz, size_t Vn, size_t
 
 bool TranslatorVisitor::asimd_VADDHN(bool R, bool D, size_t sz, size_t Vn, size_t Vd, bool N, bool M, size_t Vm) {
     return AddNarrowHigh(*this, sz, Vn, Vd, D, N, M, Vm, R);
+}
+
+bool TranslatorVisitor::asimd_VSUBHN(bool R, bool D, size_t sz, size_t Vn, size_t Vd, bool N, bool M, size_t Vm) {
+    return AddNarrowHigh(*this, sz, Vn, Vd, D, N, M, Vm, R, true);
+}
+
+bool TranslatorVisitor::asimd_VQDMULL(bool D, size_t sz, size_t Vn, size_t Vd, bool N, bool M, size_t Vm) {
+    if (sz == 0b11) {
+        return DecodeError();
+    }
+    if (sz == 0b00 || mcl::bit::get_bit<0>(Vd)) {
+        return UndefinedInstruction();
+    }
+    const size_t esize = 8U << sz;
+    const auto d = ToVector(true, Vd, D);
+    const auto m = ToVector(false, Vm, M);
+    const auto n = ToVector(false, Vn, N);
+    const auto result = ir.VectorSignedSaturatedDoublingMultiplyLong(esize, ir.GetVector(n), ir.GetVector(m));
+    ir.SetVector(d, result);
+    return true;
+}
+
+bool TranslatorVisitor::asimd_VQDMLAL(bool D, size_t sz, size_t Vn, size_t Vd, bool op, bool N, bool M, size_t Vm) {
+    if (sz == 0b11) {
+        return DecodeError();
+    }
+    if (sz == 0b00 || mcl::bit::get_bit<0>(Vd)) {
+        return UndefinedInstruction();
+    }
+    const size_t esize = 8U << sz;
+    const auto d = ToVector(true, Vd, D);
+    const auto m = ToVector(false, Vm, M);
+    const auto n = ToVector(false, Vn, N);
+    const auto reg_d = ir.GetVector(d);
+    const auto multiply = ir.VectorSignedSaturatedDoublingMultiplyLong(esize, ir.GetVector(n), ir.GetVector(m));
+    const auto result = op ? ir.VectorSub(esize * 2, reg_d, multiply) : ir.VectorAdd(esize * 2, reg_d, multiply);
+    ir.SetVector(d, result);
+    return true;
+}
+
+bool TranslatorVisitor::asimd_VQRSHL(bool U, bool D, size_t sz, size_t Vn, size_t Vd, bool N, bool Q, bool M, size_t Vm) {
+    if (Q && (mcl::bit::get_bit<0>(Vd) || mcl::bit::get_bit<0>(Vn) || mcl::bit::get_bit<0>(Vm))) {
+        return UndefinedInstruction();
+    }
+    const size_t esize = 8U << sz;
+    const auto d = ToVector(Q, Vd, D);
+    const auto m = ToVector(Q, Vm, M);
+    const auto n = ToVector(Q, Vn, N);
+    const auto reg_m = ir.GetVector(m);
+    const auto reg_n = ir.GetVector(n);
+    // Rounding matters only for right shifts, saturation only for left
+    // shifts; select per lane on the shift sign. The saturating branch with
+    // a negative shift is a plain truncating right shift and never sets QC,
+    // so QC is exact too.
+    const auto zero = ir.VectorBroadcast(esize, I(esize, 0));
+    const auto left_mask = ir.VectorGreaterEqualSigned(esize, reg_n, zero);
+    const auto saturated = U ? ir.VectorUnsignedSaturatedShiftLeft(esize, reg_m, reg_n)
+                             : ir.VectorSignedSaturatedShiftLeft(esize, reg_m, reg_n);
+    const auto rounded = U ? ir.VectorRoundingShiftLeftUnsigned(esize, reg_m, reg_n)
+                           : ir.VectorRoundingShiftLeftSigned(esize, reg_m, reg_n);
+    const auto result = ir.VectorOr(ir.VectorAnd(saturated, left_mask), ir.VectorAndNot(rounded, left_mask));
+    ir.SetVector(d, result);
+    return true;
 }
 
 bool TranslatorVisitor::asimd_VABAL(bool U, bool D, size_t sz, size_t Vn, size_t Vd, bool N, bool M, size_t Vm) {
