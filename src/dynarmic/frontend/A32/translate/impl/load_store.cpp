@@ -10,44 +10,78 @@
 
 namespace Dynarmic::A32 {
 
-bool TranslatorVisitor::arm_LDRBT() {
-    // System instructions unimplemented
-    return UndefinedInstruction();
+// Unprivileged (T) load/store forms. Only user mode is emulated,
+// so each executes as the plain post-indexed access with writeback
+// (P=0, W=1), exactly as the Thumb32 T forms already do.
+
+bool TranslatorVisitor::arm_LDRBT_imm(Cond cond, bool U, Reg n, Reg t, Imm<12> imm12) {
+    return arm_LDRB_imm(cond, false, U, true, n, t, imm12);
 }
 
-bool TranslatorVisitor::arm_LDRHT() {
-    // System instructions unimplemented
-    return UndefinedInstruction();
+bool TranslatorVisitor::arm_LDRBT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
+    return arm_LDRB_reg(cond, false, U, true, n, t, imm5, shift, m);
 }
 
-bool TranslatorVisitor::arm_LDRSBT() {
-    // System instructions unimplemented
-    return UndefinedInstruction();
+bool TranslatorVisitor::arm_LDRHT_imm(Cond cond, bool U, Reg n, Reg t, Imm<4> imm8a, Imm<4> imm8b) {
+    return arm_LDRH_imm(cond, false, U, true, n, t, imm8a, imm8b);
 }
 
-bool TranslatorVisitor::arm_LDRSHT() {
-    // System instructions unimplemented
-    return UndefinedInstruction();
+bool TranslatorVisitor::arm_LDRHT_lit(Cond cond, bool U, Reg t, Imm<4> imm8a, Imm<4> imm8b) {
+    // Literal form (Rn=PC): post-indexing the PC is unpredictable.
+    (void)cond; (void)U; (void)t; (void)imm8a; (void)imm8b;
+    return UnpredictableInstruction();
 }
 
-bool TranslatorVisitor::arm_LDRT() {
-    // System instructions unimplemented
-    return UndefinedInstruction();
+bool TranslatorVisitor::arm_LDRHT_reg(Cond cond, bool U, Reg n, Reg t, Reg m) {
+    return arm_LDRH_reg(cond, false, U, true, n, t, m);
 }
 
-bool TranslatorVisitor::arm_STRBT() {
-    // System instructions unimplemented
-    return UndefinedInstruction();
+bool TranslatorVisitor::arm_LDRSBT_imm(Cond cond, bool U, Reg n, Reg t, Imm<4> imm8a, Imm<4> imm8b) {
+    return arm_LDRSB_imm(cond, false, U, true, n, t, imm8a, imm8b);
 }
 
-bool TranslatorVisitor::arm_STRHT() {
-    // System instructions unimplemented
-    return UndefinedInstruction();
+bool TranslatorVisitor::arm_LDRSBT_reg(Cond cond, bool U, Reg n, Reg t, Reg m) {
+    return arm_LDRSB_reg(cond, false, U, true, n, t, m);
 }
 
-bool TranslatorVisitor::arm_STRT() {
-    // System instructions unimplemented
-    return UndefinedInstruction();
+bool TranslatorVisitor::arm_LDRSHT_imm(Cond cond, bool U, Reg n, Reg t, Imm<4> imm8a, Imm<4> imm8b) {
+    return arm_LDRSH_imm(cond, false, U, true, n, t, imm8a, imm8b);
+}
+
+bool TranslatorVisitor::arm_LDRSHT_reg(Cond cond, bool U, Reg n, Reg t, Reg m) {
+    return arm_LDRSH_reg(cond, false, U, true, n, t, m);
+}
+
+bool TranslatorVisitor::arm_LDRT_imm(Cond cond, bool U, Reg n, Reg t, Imm<12> imm12) {
+    return arm_LDR_imm(cond, false, U, true, n, t, imm12);
+}
+
+bool TranslatorVisitor::arm_LDRT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
+    return arm_LDR_reg(cond, false, U, true, n, t, imm5, shift, m);
+}
+
+bool TranslatorVisitor::arm_STRBT_imm(Cond cond, bool U, Reg n, Reg t, Imm<12> imm12) {
+    return arm_STRB_imm(cond, false, U, true, n, t, imm12);
+}
+
+bool TranslatorVisitor::arm_STRBT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
+    return arm_STRB_reg(cond, false, U, true, n, t, imm5, shift, m);
+}
+
+bool TranslatorVisitor::arm_STRHT_imm(Cond cond, bool U, Reg n, Reg t, Imm<4> imm8a, Imm<4> imm8b) {
+    return arm_STRH_imm(cond, false, U, true, n, t, imm8a, imm8b);
+}
+
+bool TranslatorVisitor::arm_STRHT_reg(Cond cond, bool U, Reg n, Reg t, Reg m) {
+    return arm_STRH_reg(cond, false, U, true, n, t, m);
+}
+
+bool TranslatorVisitor::arm_STRT_imm(Cond cond, bool U, Reg n, Reg t, Imm<12> imm12) {
+    return arm_STR_imm(cond, false, U, true, n, t, imm12);
+}
+
+bool TranslatorVisitor::arm_STRT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
+    return arm_STR_reg(cond, false, U, true, n, t, imm5, shift, m);
 }
 
 static IR::U32 GetAddress(A32::IREmitter& ir, bool P, bool U, bool W, Reg n, IR::U32 offset) {
@@ -93,7 +127,6 @@ bool TranslatorVisitor::arm_LDR_imm(Cond cond, bool P, bool U, bool W, Reg n, Re
         return UnpredictableInstruction();
     }
 
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if ((!P || W) && n == t) {
         return UnpredictableInstruction();
     }
@@ -126,7 +159,6 @@ bool TranslatorVisitor::arm_LDR_imm(Cond cond, bool P, bool U, bool W, Reg n, Re
 // LDR <Rt>, [<Rn>, #+/-<Rm>]{!}
 // LDR <Rt>, [<Rn>], #+/-<Rm>
 bool TranslatorVisitor::arm_LDR_reg(Cond cond, bool P, bool U, bool W, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if (m == Reg::PC) {
         return UnpredictableInstruction();
     }
@@ -180,7 +212,6 @@ bool TranslatorVisitor::arm_LDRB_imm(Cond cond, bool P, bool U, bool W, Reg n, R
         return UnpredictableInstruction();
     }
 
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if ((!P || W) && n == t) {
         return UnpredictableInstruction();
     }
@@ -205,7 +236,6 @@ bool TranslatorVisitor::arm_LDRB_imm(Cond cond, bool P, bool U, bool W, Reg n, R
 // LDRB <Rt>, [<Rn>, #+/-<Rm>]{!}
 // LDRB <Rt>, [<Rn>], #+/-<Rm>
 bool TranslatorVisitor::arm_LDRB_reg(Cond cond, bool P, bool U, bool W, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if (t == Reg::PC || m == Reg::PC) {
         return UnpredictableInstruction();
     }
@@ -348,7 +378,6 @@ bool TranslatorVisitor::arm_LDRD_reg(Cond cond, bool P, bool U, bool W, Reg n, R
 
 // LDRH <Rt>, [PC, #-/+<imm>]
 bool TranslatorVisitor::arm_LDRH_lit(Cond cond, bool P, bool U, bool W, Reg t, Imm<4> imm8a, Imm<4> imm8b) {
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if (P == W) {
         return UnpredictableInstruction();
     }
@@ -378,7 +407,6 @@ bool TranslatorVisitor::arm_LDRH_imm(Cond cond, bool P, bool U, bool W, Reg n, R
         return UnpredictableInstruction();
     }
 
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if ((!P || W) && n == t) {
         return UnpredictableInstruction();
     }
@@ -403,7 +431,6 @@ bool TranslatorVisitor::arm_LDRH_imm(Cond cond, bool P, bool U, bool W, Reg n, R
 // LDRH <Rt>, [<Rn>, #+/-<Rm>]{!}
 // LDRH <Rt>, [<Rn>], #+/-<Rm>
 bool TranslatorVisitor::arm_LDRH_reg(Cond cond, bool P, bool U, bool W, Reg n, Reg t, Reg m) {
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if (t == Reg::PC || m == Reg::PC) {
         return UnpredictableInstruction();
     }
@@ -452,7 +479,6 @@ bool TranslatorVisitor::arm_LDRSB_imm(Cond cond, bool P, bool U, bool W, Reg n, 
         return UnpredictableInstruction();
     }
 
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if ((!P || W) && n == t) {
         return UnpredictableInstruction();
     }
@@ -477,7 +503,6 @@ bool TranslatorVisitor::arm_LDRSB_imm(Cond cond, bool P, bool U, bool W, Reg n, 
 // LDRSB <Rt>, [<Rn>, #+/-<Rm>]{!}
 // LDRSB <Rt>, [<Rn>], #+/-<Rm>
 bool TranslatorVisitor::arm_LDRSB_reg(Cond cond, bool P, bool U, bool W, Reg n, Reg t, Reg m) {
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if (t == Reg::PC || m == Reg::PC) {
         return UnpredictableInstruction();
     }
@@ -525,7 +550,6 @@ bool TranslatorVisitor::arm_LDRSH_imm(Cond cond, bool P, bool U, bool W, Reg n, 
         return UnpredictableInstruction();
     }
 
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if ((!P || W) && n == t) {
         return UnpredictableInstruction();
     }
@@ -550,7 +574,6 @@ bool TranslatorVisitor::arm_LDRSH_imm(Cond cond, bool P, bool U, bool W, Reg n, 
 // LDRSH <Rt>, [<Rn>, #+/-<Rm>]{!}
 // LDRSH <Rt>, [<Rn>], #+/-<Rm>
 bool TranslatorVisitor::arm_LDRSH_reg(Cond cond, bool P, bool U, bool W, Reg n, Reg t, Reg m) {
-    ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
     if (t == Reg::PC || m == Reg::PC) {
         return UnpredictableInstruction();
     }

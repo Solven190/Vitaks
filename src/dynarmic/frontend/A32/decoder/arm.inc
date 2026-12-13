@@ -132,23 +132,23 @@ INST(arm_LDAEXH,        "LDAEXH",              "cccc00011111nnnndddd111010011111
 INST(arm_LDREXH,        "LDREXH",              "cccc00011111nnnndddd111110011111") // v6K
 
 // Load/Store instructions
-INST(arm_LDRBT,         "LDRBT (A1)",          "----0100-111--------------------") // v1
-INST(arm_LDRBT,         "LDRBT (A2)",          "----0110-111---------------0----") // v1
-INST(arm_LDRHT,         "LDRHT (A1)",          "----0000-111------------1011----") // v6T2
-INST(arm_LDRHT,         "LDRHT (A1)",          "----0000-1111111--------1011----") // v6T2
-INST(arm_LDRHT,         "LDRHT (A2)",          "----0000-011--------00001011----") // v6T2
-INST(arm_LDRSBT,        "LDRSBT (A1)",         "----0000-111------------1101----") // v6T2
-INST(arm_LDRSBT,        "LDRSBT (A2)",         "----0000-011--------00001101----") // v6T2
-INST(arm_LDRSHT,        "LDRSHT (A1)",         "----0000-111------------1111----") // v6T2
-INST(arm_LDRSHT,        "LDRSHT (A2)",         "----0000-011--------00001111----") // v6T2
-INST(arm_LDRT,          "LDRT (A1)",           "----0100-011--------------------") // v1
-INST(arm_LDRT,          "LDRT (A2)",           "----0110-011---------------0----") // v1
-INST(arm_STRBT,         "STRBT (A1)",          "----0100-110--------------------") // v1
-INST(arm_STRBT,         "STRBT (A2)",          "----0110-110---------------0----") // v1
-INST(arm_STRHT,         "STRHT (A1)",          "----0000-110------------1011----") // v6T2
-INST(arm_STRHT,         "STRHT (A2)",          "----0000-010--------00001011----") // v6T2
-INST(arm_STRT,          "STRT (A1)",           "----0100-010--------------------") // v1
-INST(arm_STRT,          "STRT (A2)",           "----0110-010---------------0----") // v1
+INST(arm_LDRBT_imm,         "LDRBT (A1)",          "cccc0100u111nnnnttttvvvvvvvvvvvv") // v1
+INST(arm_LDRBT_reg,         "LDRBT (A2)",          "cccc0110u111nnnnttttvvvvvrr0mmmm") // v1
+INST(arm_LDRHT_imm,         "LDRHT (A1)",          "cccc0000u111nnnnttttvvvv1011vvvv") // v6T2
+INST(arm_LDRHT_lit,         "LDRHT (A1)",          "cccc0000u1111111ttttvvvv1011vvvv") // v6T2
+INST(arm_LDRHT_reg,         "LDRHT (A2)",          "cccc0000u011nnnntttt00001011mmmm") // v6T2
+INST(arm_LDRSBT_imm,        "LDRSBT (A1)",         "cccc0000u111nnnnttttvvvv1101vvvv") // v6T2
+INST(arm_LDRSBT_reg,        "LDRSBT (A2)",         "cccc0000u011nnnntttt00001101mmmm") // v6T2
+INST(arm_LDRSHT_imm,        "LDRSHT (A1)",         "cccc0000u111nnnnttttvvvv1111vvvv") // v6T2
+INST(arm_LDRSHT_reg,        "LDRSHT (A2)",         "cccc0000u011nnnntttt00001111mmmm") // v6T2
+INST(arm_LDRT_imm,          "LDRT (A1)",           "cccc0100u011nnnnttttvvvvvvvvvvvv") // v1
+INST(arm_LDRT_reg,          "LDRT (A2)",           "cccc0110u011nnnnttttvvvvvrr0mmmm") // v1
+INST(arm_STRBT_imm,         "STRBT (A1)",          "cccc0100u110nnnnttttvvvvvvvvvvvv") // v1
+INST(arm_STRBT_reg,         "STRBT (A2)",          "cccc0110u110nnnnttttvvvvvrr0mmmm") // v1
+INST(arm_STRHT_imm,         "STRHT (A1)",          "cccc0000u110nnnnttttvvvv1011vvvv") // v6T2
+INST(arm_STRHT_reg,         "STRHT (A2)",          "cccc0000u010nnnntttt00001011mmmm") // v6T2
+INST(arm_STRT_imm,          "STRT (A1)",           "cccc0100u010nnnnttttvvvvvvvvvvvv") // v1
+INST(arm_STRT_reg,          "STRT (A2)",           "cccc0110u010nnnnttttvvvvvrr0mmmm") // v1
 INST(arm_LDR_lit,       "LDR (lit)",           "cccc0101u0011111ttttvvvvvvvvvvvv") // v1
 INST(arm_LDR_imm,       "LDR (imm)",           "cccc010pu0w1nnnnttttvvvvvvvvvvvv") // v1
 INST(arm_LDR_reg,       "LDR (reg)",           "cccc011pu0w1nnnnttttvvvvvrr0mmmm") // v1
