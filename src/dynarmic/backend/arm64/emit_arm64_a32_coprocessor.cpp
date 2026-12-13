@@ -31,6 +31,13 @@ static void EmitCoprocessorException(oaknut::CodeGenerator& code, EmitContext& c
         code.MOV(X0, 0);
         ctx.reg_alloc.DefineAsRegister(inst, X0);
     }
+    // The callback halts the run; stop here instead of executing the
+    // rest of the block with side effects.
+    oaknut::Label end;
+    code.LDAR(Wscratch0, Xhalt);
+    code.CBZ(Wscratch0, end);
+    EmitRelocation(code, ctx, LinkTarget::ReturnFromRunCode);
+    code.l(end);
 }
 
 static void CallCoprocCallback(oaknut::CodeGenerator& code, EmitContext& ctx, A32::Coprocessor::Callback callback, IR::Inst* inst = nullptr, std::optional<Argument::copyable_reference> arg0 = {}, std::optional<Argument::copyable_reference> arg1 = {}) {

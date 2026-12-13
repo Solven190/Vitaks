@@ -192,7 +192,7 @@ bool TranslatorVisitor::asimd_VQDMLAL_scalar(bool D, size_t sz, size_t Vn, size_
     const auto reg_n = ir.GetVector(n);
     const auto reg_m = ir.VectorBroadcastElement(esize, ir.GetVector(m), index);
     const auto multiply = ir.VectorSignedSaturatedDoublingMultiplyLong(esize, reg_n, reg_m);
-    const auto result = op ? ir.VectorSub(esize * 2, reg_d, multiply) : ir.VectorAdd(esize * 2, reg_d, multiply);
+    const auto result = op ? ir.VectorSignedSaturatedSub(esize * 2, reg_d, multiply) : ir.VectorSignedSaturatedAdd(esize * 2, reg_d, multiply);
     ir.SetVector(d, result);
     return true;
 }

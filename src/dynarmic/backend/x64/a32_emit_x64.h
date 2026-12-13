@@ -60,6 +60,7 @@ protected:
     BlockRangeInformation<u32> block_ranges;
 
     void EmitCondPrelude(const A32EmitContext& ctx);
+    void EmitCoprocessorException(A32EmitContext& ctx, IR::Inst* inst);
 
     struct FastDispatchEntry {
         u64 location_descriptor = 0xFFFF'FFFF'FFFF'FFFFull;
