@@ -20,14 +20,19 @@ namespace Dynarmic::Backend::Arm64 {
 
 using namespace oaknut::util;
 
-static void EmitCoprocessorException(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst = nullptr) {
+static void EmitCoprocessorException(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     // Unclaimed coprocessor access: report UndefinedInstruction through the
     // callback (which halts the run) instead of aborting the host process.
+    // The last IR argument is the instruction PC; state PC still holds the
+    // block entry, so report and store the exact PC, not the stale one.
+    const u32 pc = inst->GetArg(inst->NumArgs() - 1).GetU32();
     ctx.reg_alloc.PrepareForCall();
-    code.LDR(W1, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
+    code.MOV(Wscratch0, pc);
+    code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
+    code.MOV(W1, pc);
     code.MOV(W2, static_cast<u32>(A32::Exception::UndefinedInstruction));
     EmitRelocation(code, ctx, LinkTarget::ExceptionRaised);
-    if (inst) {
+    if (inst->GetOpcode() == IR::Opcode::A32CoprocGetOneWord || inst->GetOpcode() == IR::Opcode::A32CoprocGetTwoWords) {
         code.MOV(X0, 0);
         ctx.reg_alloc.DefineAsRegister(inst, X0);
     }
@@ -68,13 +73,13 @@ void EmitIR<IR::Opcode::A32CoprocInternalOperation>(oaknut::CodeGenerator& code,
 
     std::shared_ptr<A32::Coprocessor> coproc = ctx.conf.coprocessors[coproc_num];
     if (!coproc) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 
     const auto action = coproc->CompileInternalOperation(two, opc1, CRd, CRn, CRm, opc2);
     if (!action) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 
@@ -94,14 +99,14 @@ void EmitIR<IR::Opcode::A32CoprocSendOneWord>(oaknut::CodeGenerator& code, EmitC
 
     std::shared_ptr<A32::Coprocessor> coproc = ctx.conf.coprocessors[coproc_num];
     if (!coproc) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 
     const auto action = coproc->CompileSendOneWord(two, opc1, CRn, CRm, opc2);
 
     if (std::holds_alternative<std::monostate>(action)) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 
@@ -135,14 +140,14 @@ void EmitIR<IR::Opcode::A32CoprocSendTwoWords>(oaknut::CodeGenerator& code, Emit
 
     std::shared_ptr<A32::Coprocessor> coproc = ctx.conf.coprocessors[coproc_num];
     if (!coproc) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 
     const auto action = coproc->CompileSendTwoWords(two, opc, CRm);
 
     if (std::holds_alternative<std::monostate>(action)) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 
@@ -269,13 +274,13 @@ void EmitIR<IR::Opcode::A32CoprocLoadWords>(oaknut::CodeGenerator& code, EmitCon
 
     std::shared_ptr<A32::Coprocessor> coproc = ctx.conf.coprocessors[coproc_num];
     if (!coproc) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 
     const auto action = coproc->CompileLoadWords(two, long_transfer, CRd, option);
     if (!action) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 
@@ -300,13 +305,13 @@ void EmitIR<IR::Opcode::A32CoprocStoreWords>(oaknut::CodeGenerator& code, EmitCo
 
     std::shared_ptr<A32::Coprocessor> coproc = ctx.conf.coprocessors[coproc_num];
     if (!coproc) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 
     const auto action = coproc->CompileStoreWords(two, long_transfer, CRd, option);
     if (!action) {
-        EmitCoprocessorException(code, ctx);
+        EmitCoprocessorException(code, ctx, inst);
         return;
     }
 

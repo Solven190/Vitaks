@@ -36,22 +36,18 @@ void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Te
 static void EmitSetUpperLocationDescriptor(oaknut::CodeGenerator& code, EmitContext& ctx, IR::LocationDescriptor new_location, IR::LocationDescriptor old_location);
 
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Interpret terminal, IR::LocationDescriptor initial_location, bool) {
-    // No interpreter on this backend: report UndefinedInstruction at the
-    // instruction instead of aborting the host process. The callback halts
-    // the run; PC points at the instruction so it is not skipped.
+    // Report the exact instruction through InterpreterFallback, as
+    // the x64 backend does, then return from the run. The return
+    // path accounts the elapsed ticks once; accounting them here
+    // as well would double-count.
     EmitSetUpperLocationDescriptor(code, ctx, terminal.next, initial_location);
     const u32 pc = A32::LocationDescriptor{terminal.next}.PC();
     code.MOV(Wscratch0, pc);
     code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
-    if (ctx.conf.enable_cycle_counting) {
-        code.LDR(X1, SP, offsetof(StackLayout, cycles_to_run));
-        code.SUB(X1, X1, Xticks);
-        EmitRelocation(code, ctx, LinkTarget::AddTicks);
-    }
     code.MOV(W1, pc);
-    code.MOV(W2, static_cast<u32>(A32::Exception::UndefinedInstruction));
-    EmitRelocation(code, ctx, LinkTarget::ExceptionRaised);
-    EmitRelocation(code, ctx, LinkTarget::ReturnToDispatcher);
+    code.MOV(X2, static_cast<u64>(terminal.num_instructions));
+    EmitRelocation(code, ctx, LinkTarget::InterpreterFallback);
+    EmitRelocation(code, ctx, LinkTarget::ReturnFromRunCode);
 }
 
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::ReturnToDispatch, IR::LocationDescriptor, bool) {

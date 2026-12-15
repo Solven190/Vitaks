@@ -167,7 +167,11 @@ void FlagsPass(IR::Block& block) {
             break;
         }
         default: {
-            if (inst->ReadsFromCPSR() || inst->WritesToCPSR()) {
+            // A coprocessor or barrier callback can halt the run
+            // mid-block; flag state before it must already be in
+            // the guest state, not eliminated in favour of a
+            // later set that may never execute.
+            if (inst->ReadsFromCPSR() || inst->WritesToCPSR() || inst->IsCoprocessorInstruction() || inst->CausesCPUException() || inst->GetOpcode() == IR::Opcode::A32InstructionSynchronizationBarrier) {
                 nzcvq = {};
                 nzcv = {};
                 nz = {};
@@ -357,7 +361,10 @@ void RegisterPass(IR::Block& block) {
             break;
         }
         default: {
-            if (inst->ReadsFromCoreRegister() || inst->WritesToCoreRegister()) {
+            // Same mid-block halt point as in FlagsPass: register
+            // sets before it must not be eliminated in favour of
+            // later sets, and gets after it must re-read state.
+            if (inst->ReadsFromCoreRegister() || inst->WritesToCoreRegister() || inst->IsCoprocessorInstruction() || inst->CausesCPUException() || inst->GetOpcode() == IR::Opcode::A32InstructionSynchronizationBarrier) {
                 reg_info = {};
                 ext_reg_info = {};
             }

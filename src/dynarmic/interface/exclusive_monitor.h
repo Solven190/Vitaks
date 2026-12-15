@@ -37,7 +37,9 @@ public:
 
         Lock();
         exclusive_addresses[processor_id] = masked_address;
+        exclusive_sizes[processor_id] = sizeof(T);
         const T value = op();
+        exclusive_values[processor_id] = {};
         std::memcpy(exclusive_values[processor_id].data(), &value, sizeof(T));
         Unlock();
         return value;
@@ -50,7 +52,7 @@ public:
     template<typename T, typename Function>
     bool DoExclusiveOperation(size_t processor_id, VAddr address, Function op) {
         static_assert(std::is_trivially_copyable_v<T>);
-        if (!CheckAndClear(processor_id, address)) {
+        if (!CheckAndClear(processor_id, address, sizeof(T))) {
             return false;
         }
 
@@ -68,7 +70,7 @@ public:
     void ClearProcessor(size_t processor_id);
 
 private:
-    bool CheckAndClear(size_t processor_id, VAddr address);
+    bool CheckAndClear(size_t processor_id, VAddr address, size_t size);
 
     void Lock();
     void Unlock();
@@ -77,12 +79,14 @@ private:
     friend size_t GetExclusiveMonitorProcessorCount(ExclusiveMonitor*);
     friend VAddr* GetExclusiveMonitorAddressPointer(ExclusiveMonitor*, size_t index);
     friend Vector* GetExclusiveMonitorValuePointer(ExclusiveMonitor*, size_t index);
+    friend size_t* GetExclusiveMonitorSizePointer(ExclusiveMonitor*, size_t index);
 
     static constexpr VAddr RESERVATION_GRANULE_MASK = 0xFFFF'FFFF'FFFF'FFFFull;
     static constexpr VAddr INVALID_EXCLUSIVE_ADDRESS = 0xDEAD'DEAD'DEAD'DEADull;
     SpinLock lock;
     std::vector<VAddr> exclusive_addresses;
     std::vector<Vector> exclusive_values;
+    std::vector<size_t> exclusive_sizes;
 };
 
 }  // namespace Dynarmic

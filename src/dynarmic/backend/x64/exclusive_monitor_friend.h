@@ -25,4 +25,8 @@ inline Vector* GetExclusiveMonitorValuePointer(ExclusiveMonitor* monitor, size_t
     return monitor->exclusive_values.data() + index;
 }
 
+inline size_t* GetExclusiveMonitorSizePointer(ExclusiveMonitor* monitor, size_t index) {
+    return monitor->exclusive_sizes.data() + index;
+}
+
 }  // namespace Dynarmic

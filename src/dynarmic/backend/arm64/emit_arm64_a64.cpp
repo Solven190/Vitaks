@@ -32,8 +32,17 @@ oaknut::Label EmitA64Cond(oaknut::CodeGenerator& code, EmitContext&, IR::Cond co
 
 void EmitA64Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Terminal terminal, IR::LocationDescriptor initial_location, bool is_single_step);
 
-void EmitA64Terminal(oaknut::CodeGenerator&, EmitContext&, IR::Term::Interpret, IR::LocationDescriptor, bool) {
-    ASSERT_FALSE("Interpret should never be emitted.");
+void EmitA64Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Interpret terminal, IR::LocationDescriptor, bool) {
+    // Report the exact instruction through InterpreterFallback,
+    // then return from the run; the return path accounts the
+    // elapsed ticks once.
+    const u64 pc = A64::LocationDescriptor{terminal.next}.PC();
+    code.MOV(Xscratch0, pc);
+    code.STR(Xscratch0, Xstate, offsetof(A64JitState, pc));
+    code.MOV(X1, pc);
+    code.MOV(X2, static_cast<u64>(terminal.num_instructions));
+    EmitRelocation(code, ctx, LinkTarget::InterpreterFallback);
+    EmitRelocation(code, ctx, LinkTarget::ReturnFromRunCode);
 }
 
 void EmitA64Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::ReturnToDispatch, IR::LocationDescriptor, bool) {

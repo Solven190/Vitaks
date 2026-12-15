@@ -143,8 +143,8 @@ u32 GenRandomArmInst(u32 pc, bool is_last_inst) {
         // List of instructions not to test
         static constexpr std::array do_not_test{
             // Translating load/stores
-            "arm_LDRBT", "arm_LDRBT", "arm_LDRHT", "arm_LDRHT", "arm_LDRSBT", "arm_LDRSBT", "arm_LDRSHT", "arm_LDRSHT", "arm_LDRT", "arm_LDRT",
-            "arm_STRBT", "arm_STRBT", "arm_STRHT", "arm_STRHT", "arm_STRT", "arm_STRT",
+            "arm_LDRBT_imm", "arm_LDRBT_reg", "arm_LDRHT_imm", "arm_LDRHT_lit", "arm_LDRHT_reg", "arm_LDRSBT_imm", "arm_LDRSBT_reg", "arm_LDRSHT_imm", "arm_LDRSHT_reg", "arm_LDRT_imm", "arm_LDRT_reg",
+            "arm_STRBT_imm", "arm_STRBT_reg", "arm_STRHT_imm", "arm_STRHT_reg", "arm_STRT_imm", "arm_STRT_reg",
             // Exclusive load/stores
             "arm_LDREXB", "arm_LDREXD", "arm_LDREXH", "arm_LDREX", "arm_LDAEXB", "arm_LDAEXD", "arm_LDAEXH", "arm_LDAEX",
             "arm_STREXB", "arm_STREXD", "arm_STREXH", "arm_STREX", "arm_STLEXB", "arm_STLEXD", "arm_STLEXH", "arm_STLEX",
@@ -153,7 +153,7 @@ u32 GenRandomArmInst(u32 pc, bool is_last_inst) {
             "arm_LDM_eret", "arm_LDM_usr",
             "arm_STM_usr",
             // Hint instructions
-            "arm_NOP", "arm_PLD_imm", "arm_PLD_reg", "arm_SEV",
+            "arm_NOP", "arm_PLD_imm", "arm_PLD_reg", "arm_PLI_imm", "arm_PLI_reg", "arm_SEV",
             "arm_WFE", "arm_WFI", "arm_YIELD",
             // E, T, J
             "arm_BLX_reg", "arm_BLX_imm", "arm_BXJ", "arm_SETEND",

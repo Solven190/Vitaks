@@ -859,9 +859,14 @@ void A32EmitX64::EmitCoprocessorException(A32EmitContext& ctx, IR::Inst* inst) {
     // Unclaimed coprocessor access: report UndefinedInstruction through
     // the callback (which halts the run) and stop, instead of aborting
     // the host process or executing the rest of the block.
-    ctx.reg_alloc.HostCall(inst);
+    // The last IR argument is the instruction PC; state PC still
+    // holds the block entry, so report and store the exact PC.
+    // Void coprocessor ops have no result to define.
+    const u32 pc = inst->GetArg(inst->NumArgs() - 1).GetU32();
+    ctx.reg_alloc.HostCall(inst->GetType() == IR::Type::Void ? nullptr : inst);
+    code.mov(dword[r15 + offsetof(A32JitState, Reg) + sizeof(u32) * 15], pc);
     Devirtualize<&A32::UserCallbacks::ExceptionRaised>(conf.callbacks).EmitCall(code, [&](RegList param) {
-        code.mov(param[0], dword[r15 + offsetof(A32JitState, Reg) + sizeof(u32) * 15]);
+        code.mov(param[0], pc);
         code.mov(param[1], static_cast<u32>(A32::Exception::UndefinedInstruction));
     });
     code.cmp(dword[r15 + offsetof(A32JitState, halt_reason)], 0);

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: 0BSD
  */
 
+#include <limits>
 #include <optional>
 
 #include <mcl/assert.hpp>
@@ -96,7 +97,7 @@ void FoldAdd(IR::Inst& inst, bool is_32_bit) {
         const IR::Inst* lhs_inst = lhs.GetInstRecursive();
         if (lhs_inst->GetOpcode() == inst.GetOpcode() && lhs_inst->GetArg(1).IsImmediate() && lhs_inst->GetArg(2).IsImmediate()) {
             const u64 combined = rhs.GetImmediateAsU64() + lhs_inst->GetArg(1).GetImmediateAsU64() + lhs_inst->GetArg(2).GetU1();
-            if (combined == 0) {
+            if (combined == 0 && carry.IsZero()) {
                 inst.ReplaceUsesWith(lhs_inst->GetArg(0));
                 return;
             }
@@ -176,7 +177,12 @@ void FoldDivide(IR::Inst& inst, bool is_32_bit, bool is_signed) {
     const auto lhs = inst.GetArg(0);
     if (lhs.IsImmediate() && rhs.IsImmediate()) {
         if (is_signed) {
-            const s64 result = lhs.GetImmediateAsS64() / rhs.GetImmediateAsS64();
+            const s64 lhs_value = lhs.GetImmediateAsS64();
+            const s64 rhs_value = rhs.GetImmediateAsS64();
+            // INT64_MIN / -1 overflows s64; the guest result wraps.
+            const s64 result = (lhs_value == std::numeric_limits<s64>::min() && rhs_value == -1)
+                                   ? lhs_value
+                                   : lhs_value / rhs_value;
             ReplaceUsesWith(inst, is_32_bit, static_cast<u64>(result));
         } else {
             const u64 result = lhs.GetImmediateAsU64() / rhs.GetImmediateAsU64();

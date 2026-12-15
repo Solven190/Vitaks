@@ -130,6 +130,7 @@ protected:
         void* exclusive_write_memory_128;
 
         void* call_svc;
+        void* interpreter_fallback;
         void* exception_raised;
         void* dc_raised;
         void* ic_raised;

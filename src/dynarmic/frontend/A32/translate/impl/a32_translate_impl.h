@@ -197,6 +197,8 @@ struct TranslatorVisitor final {
     // Hint instructions
     bool arm_PLD_imm(bool add, bool R, Reg n, Imm<12> imm12);
     bool arm_PLD_reg(bool add, bool R, Reg n, Imm<5> imm5, ShiftType shift, Reg m);
+    bool arm_PLI_imm(bool add, Reg n, Imm<12> imm12);
+    bool arm_PLI_reg(bool add, Reg n, Imm<5> imm5, ShiftType shift, Reg m);
     bool arm_SEV();
     bool arm_SEVL();
     bool arm_WFE();

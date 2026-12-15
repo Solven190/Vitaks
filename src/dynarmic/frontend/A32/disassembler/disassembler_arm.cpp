@@ -466,6 +466,16 @@ public:
 
         return fmt::format("pld{} [{}, {}{}{}]", w, n, sign, m, ShiftStr(shift, imm5));
     }
+    std::string arm_PLI_imm(bool add, Reg n, Imm<12> imm12) {
+        const char sign = add ? '+' : '-';
+
+        return fmt::format("pli [{}, #{}{:x}]", n, sign, imm12.ZeroExtend());
+    }
+    std::string arm_PLI_reg(bool add, Reg n, Imm<5> imm5, ShiftType shift, Reg m) {
+        const char sign = add ? '+' : '-';
+
+        return fmt::format("pli [{}, {}{}{}]", n, sign, m, ShiftStr(shift, imm5));
+    }
     std::string arm_SEV() {
         return "sev";
     }
@@ -551,9 +561,9 @@ public:
         return fmt::format("ldrbt{} {}, [{}], #{}{}", CondToString(cond), t, n,
                            U ? '+' : '-', imm12.ZeroExtend());
     }
-    std::string arm_LDRBT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5>, ShiftType, Reg m) {
-        return fmt::format("ldrbt{} {}, [{}], {}{}", CondToString(cond), t, n,
-                           U ? '+' : '-', m);
+    std::string arm_LDRBT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
+        return fmt::format("ldrbt{} {}, [{}], {}{}{}", CondToString(cond), t, n,
+                           U ? '+' : '-', m, ShiftStr(shift, imm5));
     }
     std::string arm_LDRD_lit(Cond cond, bool U, Reg t, Imm<4> imm8a, Imm<4> imm8b) {
         const bool P = true;
@@ -621,8 +631,9 @@ public:
         return fmt::format("ldrht{} {}, [{}], #{}{}", CondToString(cond), t, n,
                            U ? '+' : '-', (imm8a.ZeroExtend() << 4) | imm8b.ZeroExtend());
     }
-    std::string arm_LDRHT_lit(Cond cond, bool U, Reg t, Imm<4>, Imm<4>) {
-        return fmt::format("ldrht{} {}, [pc], #{}<imm>", CondToString(cond), t, U ? '+' : '-');
+    std::string arm_LDRHT_lit(Cond cond, bool U, Reg t, Imm<4> imm8a, Imm<4> imm8b) {
+        return fmt::format("ldrht{} {}, [pc], #{}{}", CondToString(cond), t, U ? '+' : '-',
+                           (imm8a.ZeroExtend() << 4) | imm8b.ZeroExtend());
     }
     std::string arm_LDRHT_reg(Cond cond, bool U, Reg n, Reg t, Reg m) {
         return fmt::format("ldrht{} {}, [{}], {}{}", CondToString(cond), t, n,
@@ -712,9 +723,9 @@ public:
         return fmt::format("ldrt{} {}, [{}], #{}{}", CondToString(cond), t, n,
                            U ? '+' : '-', imm12.ZeroExtend());
     }
-    std::string arm_LDRT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5>, ShiftType, Reg m) {
-        return fmt::format("ldrt{} {}, [{}], {}{}", CondToString(cond), t, n,
-                           U ? '+' : '-', m);
+    std::string arm_LDRT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
+        return fmt::format("ldrt{} {}, [{}], {}{}{}", CondToString(cond), t, n,
+                           U ? '+' : '-', m, ShiftStr(shift, imm5));
     }
     std::string arm_STR_imm(Cond cond, bool P, bool U, bool W, Reg n, Reg t, Imm<12> imm12) {
         const u32 imm12_value = imm12.ZeroExtend();
@@ -774,9 +785,9 @@ public:
         return fmt::format("strbt{} {}, [{}], #{}{}", CondToString(cond), t, n,
                            U ? '+' : '-', imm12.ZeroExtend());
     }
-    std::string arm_STRBT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5>, ShiftType, Reg m) {
-        return fmt::format("strbt{} {}, [{}], {}{}", CondToString(cond), t, n,
-                           U ? '+' : '-', m);
+    std::string arm_STRBT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
+        return fmt::format("strbt{} {}, [{}], {}{}{}", CondToString(cond), t, n,
+                           U ? '+' : '-', m, ShiftStr(shift, imm5));
     }
     std::string arm_STRD_imm(Cond cond, bool P, bool U, bool W, Reg n, Reg t, Imm<4> imm8a, Imm<4> imm8b) {
         const u32 imm32 = concatenate(imm8a, imm8b).ZeroExtend();
@@ -844,9 +855,9 @@ public:
         return fmt::format("strt{} {}, [{}], #{}{}", CondToString(cond), t, n,
                            U ? '+' : '-', imm12.ZeroExtend());
     }
-    std::string arm_STRT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5>, ShiftType, Reg m) {
-        return fmt::format("strt{} {}, [{}], {}{}", CondToString(cond), t, n,
-                           U ? '+' : '-', m);
+    std::string arm_STRT_reg(Cond cond, bool U, Reg n, Reg t, Imm<5> imm5, ShiftType shift, Reg m) {
+        return fmt::format("strt{} {}, [{}], {}{}{}", CondToString(cond), t, n,
+                           U ? '+' : '-', m, ShiftStr(shift, imm5));
     }
 
     // Load/Store multiple instructions

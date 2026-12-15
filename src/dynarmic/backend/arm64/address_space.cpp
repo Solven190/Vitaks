@@ -252,6 +252,9 @@ void AddressSpace::Link(EmittedBlockInfo& block_info) {
         case LinkTarget::CallSVC:
             c.BL(prelude_info.call_svc);
             break;
+        case LinkTarget::InterpreterFallback:
+            c.BL(prelude_info.interpreter_fallback);
+            break;
         case LinkTarget::ExceptionRaised:
             c.BL(prelude_info.exception_raised);
             break;

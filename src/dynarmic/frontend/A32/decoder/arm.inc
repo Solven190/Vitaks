@@ -96,6 +96,8 @@ INST(arm_UXTAH,         "UXTAH",               "cccc01101111nnnnddddrr000111mmmm
 // Hint instructions
 INST(arm_PLD_imm,       "PLD (imm)",           "11110101uz01nnnn1111iiiiiiiiiiii") // v5E for PLD; v7 for PLDW
 INST(arm_PLD_reg,       "PLD (reg)",           "11110111uz01nnnn1111iiiiitt0mmmm") // v5E for PLD; v7 for PLDW
+INST(arm_PLI_imm,       "PLI (imm)",           "11110100u101nnnn1111iiiiiiiiiiii") // v7
+INST(arm_PLI_reg,       "PLI (reg)",           "11110110u101nnnn1111iiiiitt0mmmm") // v7
 INST(arm_SEV,           "SEV",                 "----0011001000001111000000000100") // v6K
 INST(arm_SEVL,          "SEVL",                "----0011001000001111000000000101") // v8
 INST(arm_WFE,           "WFE",                 "----0011001000001111000000000010") // v6K

@@ -12,7 +12,7 @@
 namespace Dynarmic {
 
 ExclusiveMonitor::ExclusiveMonitor(size_t processor_count)
-        : exclusive_addresses(processor_count, INVALID_EXCLUSIVE_ADDRESS), exclusive_values(processor_count) {}
+        : exclusive_addresses(processor_count, INVALID_EXCLUSIVE_ADDRESS), exclusive_values(processor_count), exclusive_sizes(processor_count, 0) {}
 
 size_t ExclusiveMonitor::GetProcessorCount() const {
     return exclusive_addresses.size();
@@ -26,11 +26,14 @@ void ExclusiveMonitor::Unlock() {
     lock.Unlock();
 }
 
-bool ExclusiveMonitor::CheckAndClear(size_t processor_id, VAddr address) {
+bool ExclusiveMonitor::CheckAndClear(size_t processor_id, VAddr address, size_t size) {
     const VAddr masked_address = address & RESERVATION_GRANULE_MASK;
 
     Lock();
-    if (exclusive_addresses[processor_id] != masked_address) {
+    // A size mismatch has no exact expected value to compare: the
+    // bytes past the marked size were never read. Fail the store
+    // instead of comparing stale bytes from an earlier mark.
+    if (exclusive_addresses[processor_id] != masked_address || exclusive_sizes[processor_id] != size) {
         Unlock();
         return false;
     }

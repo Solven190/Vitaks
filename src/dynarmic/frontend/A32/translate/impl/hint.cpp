@@ -26,6 +26,22 @@ bool TranslatorVisitor::arm_PLD_reg(bool /*add*/, bool R, Reg /*n*/, Imm<5> /*im
     return RaiseException(exception);
 }
 
+bool TranslatorVisitor::arm_PLI_imm(bool /*add*/, Reg /*n*/, Imm<12> /*imm12*/) {
+    if (!options.hook_hint_instructions) {
+        return true;
+    }
+
+    return RaiseException(Exception::PreloadInstruction);
+}
+
+bool TranslatorVisitor::arm_PLI_reg(bool /*add*/, Reg /*n*/, Imm<5> /*imm5*/, ShiftType /*shift*/, Reg /*m*/) {
+    if (!options.hook_hint_instructions) {
+        return true;
+    }
+
+    return RaiseException(Exception::PreloadInstruction);
+}
+
 bool TranslatorVisitor::arm_SEV() {
     if (!options.hook_hint_instructions) {
         return true;
