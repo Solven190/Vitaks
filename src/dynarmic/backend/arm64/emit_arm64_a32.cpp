@@ -75,21 +75,27 @@ static void EmitSetUpperLocationDescriptor(oaknut::CodeGenerator& code, EmitCont
     }
 }
 
+// A linked or RSB-predicted jump must not defeat a pending halt:
+// external HaltExecution and halts raised by mid-block callbacks
+// such as coprocessor cache maintenance (SVC is CheckHalt-wrapped)
+// stop execution at the next block boundary, not at quantum end.
+static void EmitTerminalHaltCheck(oaknut::CodeGenerator& code, EmitContext& ctx, oaknut::Label& fail) {
+    code.LDAR(Wscratch0, Xhalt);
+    code.CBNZ(Wscratch0, fail);
+    if (ctx.conf.enable_cycle_counting) {
+        code.CMP(Xticks, 0);
+        code.B(LE, fail);
+    }
+}
+
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::LinkBlock terminal, IR::LocationDescriptor initial_location, bool is_single_step) {
     EmitSetUpperLocationDescriptor(code, ctx, terminal.next, initial_location);
 
     oaknut::Label fail;
 
     if (ctx.conf.HasOptimization(OptimizationFlag::BlockLinking) && !is_single_step) {
-        if (ctx.conf.enable_cycle_counting) {
-            code.CMP(Xticks, 0);
-            code.B(LE, fail);
-            EmitBlockLinkRelocation(code, ctx, terminal.next, BlockRelocationType::Branch);
-        } else {
-            code.LDAR(Wscratch0, Xhalt);
-            code.CBNZ(Wscratch0, fail);
-            EmitBlockLinkRelocation(code, ctx, terminal.next, BlockRelocationType::Branch);
-        }
+        EmitTerminalHaltCheck(code, ctx, fail);
+        EmitBlockLinkRelocation(code, ctx, terminal.next, BlockRelocationType::Branch);
     }
 
     code.l(fail);
@@ -101,10 +107,14 @@ void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Li
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::LinkBlockFast terminal, IR::LocationDescriptor initial_location, bool is_single_step) {
     EmitSetUpperLocationDescriptor(code, ctx, terminal.next, initial_location);
 
+    oaknut::Label fail;
+
     if (ctx.conf.HasOptimization(OptimizationFlag::BlockLinking) && !is_single_step) {
+        EmitTerminalHaltCheck(code, ctx, fail);
         EmitBlockLinkRelocation(code, ctx, terminal.next, BlockRelocationType::Branch);
     }
 
+    code.l(fail);
     code.MOV(Wscratch0, A32::LocationDescriptor{terminal.next}.PC());
     code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
     EmitRelocation(code, ctx, LinkTarget::ReturnToDispatcher);
@@ -127,6 +137,7 @@ void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Po
 
         code.CMP(X0, Xscratch0);
         code.B(NE, fail);
+        EmitTerminalHaltCheck(code, ctx, fail);
         code.BR(Xscratch1);
 
         code.l(fail);

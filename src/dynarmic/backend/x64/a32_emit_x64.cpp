@@ -225,8 +225,20 @@ void A32EmitX64::GenTerminalHandlers() {
 
     Xbyak::Label fast_dispatch_cache_miss, rsb_cache_miss;
 
+    // A predicted jump must not defeat a pending halt or an
+    // exhausted quantum; both stop at this block boundary.
+    const auto emit_terminal_halt_check = [this] {
+        code.cmp(dword[r15 + offsetof(A32JitState, halt_reason)], 0);
+        code.jne(code.GetForceReturnFromRunCodeAddress());
+        if (conf.enable_cycle_counting) {
+            code.cmp(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], 0);
+            code.jng(code.GetForceReturnFromRunCodeAddress());
+        }
+    };
+
     code.align();
     terminal_handler_pop_rsb_hint = code.getCurr<const void*>();
+    emit_terminal_halt_check();
     calculate_location_descriptor();
     code.mov(eax, dword[r15 + offsetof(A32JitState, rsb_ptr)]);
     code.sub(eax, 1);
@@ -245,6 +257,7 @@ void A32EmitX64::GenTerminalHandlers() {
     if (conf.HasOptimization(OptimizationFlag::FastDispatch)) {
         code.align();
         terminal_handler_fast_dispatch_hint = code.getCurr<const void*>();
+        emit_terminal_halt_check();
         calculate_location_descriptor();
         code.L(rsb_cache_miss);
         code.mov(r12, reinterpret_cast<u64>(fast_dispatch_table.data()));
@@ -1173,7 +1186,13 @@ void A32EmitX64::EmitTerminalImpl(IR::Term::LinkBlock terminal, IR::LocationDesc
         return;
     }
 
+    Xbyak::Label fail;
+
     if (conf.enable_cycle_counting) {
+        // Halt and quantum both stop at this block boundary; a
+        // linked jump must not defeat a pending halt.
+        code.cmp(dword[r15 + offsetof(A32JitState, halt_reason)], 0);
+        code.jne(fail);
         code.cmp(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], 0);
 
         patch_information[terminal.next].jg.push_back(code.getCurr());
@@ -1193,6 +1212,7 @@ void A32EmitX64::EmitTerminalImpl(IR::Term::LinkBlock terminal, IR::LocationDesc
         }
     }
 
+    code.L(fail);
     code.mov(MJitStateReg(A32::Reg::PC), A32::LocationDescriptor{terminal.next}.PC());
     PushRSBHelper(rax, rbx, terminal.next);
     code.ForceReturnFromRunCode();
@@ -1207,12 +1227,24 @@ void A32EmitX64::EmitTerminalImpl(IR::Term::LinkBlockFast terminal, IR::Location
         return;
     }
 
+    Xbyak::Label fail;
+    code.cmp(dword[r15 + offsetof(A32JitState, halt_reason)], 0);
+    code.jne(fail);
+    if (conf.enable_cycle_counting) {
+        code.cmp(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], 0);
+        code.jng(fail);
+    }
+
     patch_information[terminal.next].jmp.push_back(code.getCurr());
     if (const auto next_bb = GetBasicBlock(terminal.next)) {
         EmitPatchJmp(terminal.next, next_bb->entrypoint);
     } else {
         EmitPatchJmp(terminal.next);
     }
+
+    code.L(fail);
+    code.mov(MJitStateReg(A32::Reg::PC), A32::LocationDescriptor{terminal.next}.PC());
+    code.ReturnFromRunCode();
 }
 
 void A32EmitX64::EmitTerminalImpl(IR::Term::PopRSBHint, IR::LocationDescriptor, bool is_single_step) {
