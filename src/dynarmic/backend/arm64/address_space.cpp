@@ -71,6 +71,7 @@ CodePtr AddressSpace::GetOrEmit(IR::LocationDescriptor descriptor) {
 }
 
 void AddressSpace::InvalidateBasicBlocks(const tsl::robin_set<IR::LocationDescriptor>& descriptors) {
+    rsb_reset_pending = true;
     UnprotectCodeMemory();
 
     for (const auto& descriptor : descriptors) {
@@ -90,11 +91,23 @@ void AddressSpace::InvalidateBasicBlocks(const tsl::robin_set<IR::LocationDescri
 }
 
 void AddressSpace::ClearCache() {
+    rsb_reset_pending = true;
     block_entries.clear();
     reverse_block_entries.clear();
     block_infos.clear();
     block_references.clear();
     code.set_offset(prelude_info.end_of_prelude);
+}
+
+void AddressSpace::ResetRSBIfPending(void* stack_layout) {
+    if (!rsb_reset_pending) {
+        return;
+    }
+    rsb_reset_pending = false;
+    auto* layout = static_cast<StackLayout*>(stack_layout);
+    for (auto& entry : layout->rsb) {
+        entry.code_ptr = mcl::bit_cast<u64>(prelude_info.return_to_dispatcher);
+    }
 }
 
 void AddressSpace::DumpDisassembly() const {

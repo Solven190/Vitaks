@@ -318,12 +318,15 @@ void A32AddressSpace::EmitPrelude() {
 
         code.LDR(X0, l_this);
         code.MOV(X1, Xstate);
+        code.MOV(X2, SP);
         code.LDR(Xscratch0, l_addr);
         code.BLR(Xscratch0);
         code.BR(X0);
 
-        const auto fn = [](A32AddressSpace& self, A32JitState& context) -> CodePtr {
-            return self.GetOrEmit(context.GetLocationDescriptor());
+        const auto fn = [](A32AddressSpace& self, A32JitState& context, void* stack_layout) -> CodePtr {
+            CodePtr entry = self.GetOrEmit(context.GetLocationDescriptor());
+            self.ResetRSBIfPending(stack_layout);
+            return entry;
         };
 
         code.align(8);

@@ -43,6 +43,11 @@ public:
 
     void ClearCache();
 
+    // RSB entries hold raw code pointers into the cache. A clear
+    // during a run (Emit auto-clear) overwrites those blocks, so
+    // the dispatcher must reset live entries before resuming.
+    void ResetRSBIfPending(void* stack_layout);
+
     void DumpDisassembly() const;
 
 protected:
@@ -81,6 +86,7 @@ protected:
     tsl::robin_map<IR::LocationDescriptor, tsl::robin_set<CodePtr>> block_references;
 
     ExceptionHandler exception_handler;
+    bool rsb_reset_pending = false;
     FastmemManager fastmem_manager;
 
     struct PreludeInfo {
