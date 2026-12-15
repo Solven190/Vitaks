@@ -702,3 +702,57 @@ TEST_CASE("arm: tbx", "[arm][A32]") {
     REQUIRE(jit.ExtRegs()[19 * 2 + 0] == 0x05'02'01'00);
     REQUIRE(jit.ExtRegs()[19 * 2 + 1] == 0x20'1F'10'0F);
 }
+
+TEST_CASE("arm: vqrshl.s16 shift sign from low byte", "[arm][A32]") {
+    // The shift amount is the signed low byte of each lane; the upper
+    // bits must not decide between the saturating and rounding branches.
+    ArmTestEnv test_env;
+    A32::Jit jit{GetUserConfig(&test_env)};
+    test_env.code_mem = {
+        0xf2120511,  // vqrshl.s16 d0, d1, d2
+        0xeafffffe,  // b +#0
+    };
+
+    jit.ExtRegs()[2] = 0x60004001;  // d1: 0x4001, 0x6000
+    jit.ExtRegs()[3] = 0x1234bfff;  // d1: -0x4001, 0x1234
+    jit.ExtRegs()[4] = 0xff0100ff;  // d2 shifts: -1, +1
+    jit.ExtRegs()[5] = 0xff0200ff;  // d2 shifts: -1, +2
+
+    jit.SetCpsr(0x000001d0);  // User-mode
+    jit.SetFpscr(0);
+
+    test_env.ticks_left = 2;
+    jit.Run();
+
+    // Rounding right shift by 1, saturating left shift by 1 (sets QC),
+    // rounding arithmetic right shift by 1, plain left shift by 2.
+    REQUIRE(jit.ExtRegs()[0] == 0x7fff2001);
+    REQUIRE(jit.ExtRegs()[1] == 0x48d0e000);
+    REQUIRE((jit.Fpscr() & 0x08000000) != 0);  // QC
+}
+
+TEST_CASE("arm: vqrshl.u16 shift sign from low byte", "[arm][A32]") {
+    ArmTestEnv test_env;
+    A32::Jit jit{GetUserConfig(&test_env)};
+    test_env.code_mem = {
+        0xf3153514,  // vqrshl.u16 d3, d4, d5
+        0xeafffffe,  // b +#0
+    };
+
+    jit.ExtRegs()[8] = 0xc0008001;   // d4: 0x8001, 0xc000
+    jit.ExtRegs()[9] = 0x12340003;   // d4: 0x0003, 0x1234
+    jit.ExtRegs()[10] = 0xff0100ff;  // d5 shifts: -1, +1
+    jit.ExtRegs()[11] = 0xff0200fe;  // d5 shifts: -2, +2
+
+    jit.SetCpsr(0x000001d0);  // User-mode
+    jit.SetFpscr(0);
+
+    test_env.ticks_left = 2;
+    jit.Run();
+
+    // Rounding right shift by 1, saturating left shift by 1 (sets QC),
+    // rounding right shift by 2, plain left shift by 2.
+    REQUIRE(jit.ExtRegs()[6] == 0xffff4001);
+    REQUIRE(jit.ExtRegs()[7] == 0x48d00001);
+    REQUIRE((jit.Fpscr() & 0x08000000) != 0);  // QC
+}

@@ -995,11 +995,12 @@ bool TranslatorVisitor::asimd_VQRSHL(bool U, bool D, size_t sz, size_t Vn, size_
     const auto reg_m = ir.GetVector(m);
     const auto reg_n = ir.GetVector(n);
     // Rounding matters only for right shifts, saturation only for left
-    // shifts; select per lane on the shift sign. The saturating branch with
-    // a negative shift is a plain truncating right shift and never sets QC,
-    // so QC is exact too.
-    const auto zero = ir.VectorBroadcast(esize, I(esize, 0));
-    const auto left_mask = ir.VectorGreaterEqualSigned(esize, reg_n, zero);
+    // shifts; select per lane on the shift sign. The shift amount is the
+    // signed low byte of each lane, so its sign is bit 7, not the lane's
+    // sign bit. The saturating branch with a negative shift is a plain
+    // truncating right shift and never sets QC, so QC is exact too.
+    const auto shift_sign = ir.VectorAnd(reg_n, ir.VectorBroadcast(esize, I(esize, 0x80)));
+    const auto left_mask = ir.VectorEqual(esize, shift_sign, ir.ZeroVector());
     const auto saturated = U ? ir.VectorUnsignedSaturatedShiftLeft(esize, reg_m, reg_n)
                              : ir.VectorSignedSaturatedShiftLeft(esize, reg_m, reg_n);
     const auto rounded = U ? ir.VectorRoundingShiftLeftUnsigned(esize, reg_m, reg_n)
